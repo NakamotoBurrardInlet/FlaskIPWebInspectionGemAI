@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IP Information Wizard — Network Intelligence &amp; Gemini Console</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+</head>
+<body>
+  <div class="ambient-layer" aria-hidden="true"></div>
+  <div class="app-shell">
+    <!-- Top Command Bar -->
+    <header class="topbar glass">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="9"/>
+            <ellipse cx="12" cy="12" rx="4" ry="9"/>
+            <path d="M3 12h18M5.5 7.5h13M5.5 16.5h13"/>
+          </svg>
+        </div>
+        <div>
+          <h1>IP INFORMATION WIZARD</h1>
+          <p class="subtitle">Multi-Source Geo &amp; RDAP Telemetry · Gemini Interactions Console · Wildcard Socket Engine</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="status-pill" id="apiKeyStatusPill">
+          <span class="dot"></span>
+          <span>{{ "Env Key Ready" if has_env_gemini_key else "Key Needed" }}</span>
+        </div>
+
+        <div class="theme-switcher" role="group" aria-label="Display theme">
+          <button type="button" class="theme-btn" data-theme-set="light" title="Light Display">Light</button>
+          <button type="button" class="theme-btn" data-theme-set="dark" title="Dark Mode">Dark</button>
+          <button type="button" class="theme-btn" data-theme-set="rainbow" title="Rainbow Prism Mode">Rainbow</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Primary Search Bar -->
+    <section class="search-panel glass">
+      <form id="lookupForm" class="search-form" autocomplete="off">
+        <div class="search-input-wrap">
+          <label for="ipInput" class="sr-only">Enter IP address or domain</label>
+          <span class="input-prefix">IP / HOST</span>
+          <input
+            id="ipInput"
+            name="ip"
+            type="text"
+            placeholder="Enter IP here (e.g. 1.1.1.1, 8.8.8.8, 2606:4700::1111, or cloudflare.com)"
+            spellcheck="false"
+            required
+          />
+          <button type="button" class="btn-ghost" id="myIpBtn" title="Detect current public IP">Use My IP</button>
+        </div>
+        <button type="submit" class="btn-primary" id="lookupBtn">Search IP</button>
+        <button type="button" class="btn-accent" id="forceReplyAllBtn" title="Force fresh lookup + generate 400-word Gemini analysis + update wildcard responder">
+          Force Analyze
+        </button>
+      </form>
+
+      <div class="quick-chips">
+        <span class="chip-label">Quick Targets:</span>
+        <button type="button" class="chip" data-ip="1.1.1.1">1.1.1.1 (Cloudflare)</button>
+        <button type="button" class="chip" data-ip="8.8.8.8">8.8.8.8 (Google DNS)</button>
+        <button type="button" class="chip" data-ip="9.9.9.9">9.9.9.9 (Quad9)</button>
+        <button type="button" class="chip" data-ip="2606:4700:4700::1111">IPv6 Edge</button>
+        <button type="button" class="chip" data-ip="192.168.1.1">192.168.1.1 (RFC1918)</button>
+        <div class="history-wrap" id="recentHistory"></div>
+      </div>
+    </section>
+
+    <!-- Main Control Grid: Gemini Widget + Wildcard Socket Widget -->
+    <section class="control-grid">
+      <!-- Gemini API Key & Model Widget -->
+      <article class="card glass">
+        <div class="card-header">
+          <div>
+            <h2>Gemini API Key &amp; Engine</h2>
+            <p class="card-hint">Session-only browser storage. Never logged or broadcast on the wildcard port.</p>
+          </div>
+          <span class="badge" id="geminiLatencyBadge">Standby</span>
+        </div>
+
+        <div class="field-row">
+          <label for="geminiApiKey">Enter Gemini API Key Here</label>
+          <div class="secret-wrap">
+            <input
+              id="geminiApiKey"
+              type="password"
+              placeholder="{% if has_env_gemini_key %}Optional — server GEMINI_API_KEY detected{% else %}Paste AIza... / Gemini auth key{% endif %}"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="button" class="btn-mini" id="toggleKeyBtn">Show</button>
+            <button type="button" class="btn-mini" id="clearKeyBtn">Clear</button>
+          </div>
+        </div>
+
+        <div class="split-2">
+          <div class="field-row">
+            <label for="geminiModel">Up-to-Date Model</label>
+            <select id="geminiModel">
+              {% for m in models %}
+              <option value="{{ m.id }}" {% if m.id == 'gemini-helium' %}selected{% endif %}>
+                {{ m.label }} — {{ m.tier }} ({{ m.id }})
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="field-row">
+            <label for="geminiTone">Narrative Ideology / Tone</label>
+            <select id="geminiTone">
+              <option value="analyst" selected>Technical Network Architect</option>
+              <option value="editorial">Editorial Storyteller</option>
+              <option value="soc">SOC / Routing Briefing</option>
+              <option value="philosopher">Network Philosopher</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="split-2 align-end">
+          <div class="field-row">
+            <label for="thinkingLevel">Thinking Level</label>
+            <select id="thinkingLevel">
+              <option value="auto" selected>Model Default (Auto)</option>
+              <option value="minimal">Minimal (Fastest)</option>
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High (Deep)</option>
+            </select>
+          </div>
+
+          <div class="button-pair">
+            <button type="button" class="btn-secondary" id="testGeminiBtn">Test Connection</button>
+            <button type="button" class="btn-primary" id="generateAiBtn">Generate 400w AI</button>
+          </div>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="rememberKeyToggle" />
+          <span>Keep key in this browser tab's <code>sessionStorage</code></span>
+        </label>
+      </article>
+
+      <!-- Wildcard Port & Force-Reply Socket Widget -->
+      <article class="card glass">
+        <div class="card-header">
+          <div>
+            <h2>Wildcard Port &amp; Force-Reply Node</h2>
+            <p class="card-hint">Bind <code>0.0.0.0</code> / <code>::</code> with port <code>0</code> (auto) or custom port to reply with full IP attributes JSON.</p>
+          </div>
+          <span class="badge" id="socketStatusBadge">Stopped</span>
+        </div>
+
+        <div class="split-2">
+          <div class="field-row">
+            <label for="bindHost">Bind Host / Wildcard</label>
+            <input id="bindHost" type="text" value="0.0.0.0" list="bindHostPresets" spellcheck="false" />
+            <datalist id="bindHostPresets">
+              <option value="0.0.0.0">Wildcard IPv4 (all interfaces)</option>
+              <option value="::">Wildcard IPv6 (dual-stack)</option>
+              <option value="127.0.0.1">Localhost only (IPv4)</option>
+              <option value="::1">Localhost only (IPv6)</option>
+            </datalist>
+          </div>
+
+          <div class="field-row">
+            <label for="bindPort">Port (0 = Wildcard Auto)</label>
+            <input id="bindPort" type="number" min="0" max="65535" value="0" />
+          </div>
+        </div>
+
+        <div class="button-row-3">
+          <button type="button" class="btn-secondary" id="probePortBtn">Probe Port</button>
+          <button type="button" class="btn-primary" id="bindSocketBtn">Open &amp; Bind</button>
+          <button type="button" class="btn-danger" id="stopSocketBtn">Stop Port</button>
+        </div>
+
+        <div class="socket-telemetry" id="socketTelemetry">
+          <div><span class="k">Main Flask App</span><span class="v mono" id="mainAppBindVal">—</span></div>
+          <div><span class="k">Force-Reply Port</span><span class="v mono" id="responderBindVal">Inactive</span></div>
+          <div><span class="k">Replies Served</span><span class="v mono" id="responderHitsVal">0</span></div>
+          <div><span class="k">Locked IP</span><span class="v mono" id="responderIpVal">None</span></div>
+        </div>
+
+        <div class="cli-box">
+          <code id="socketCurlCmd">Click "Open &amp; Bind" to launch wildcard JSON responder.</code>
+          <button type="button" class="btn-mini" id="copyCurlBtn">Copy</button>
+        </div>
+
+        <p class="exposure-note">
+          Note: <code>0.0.0.0</code> / <code>::</code> listens on all network interfaces; switch to <code>127.0.0.1</code> for local-only testing.
+        </p>
+      </article>
+    </section>
+
+    <!-- Gemini 400-Word Narrative Deck -->
+    <section class="card glass ai-section">
+      <div class="card-header">
+        <div>
+          <h2>AI Narrative Dossier — Who · What · Where · Why · How · When</h2>
+          <p class="card-hint">Live-streamed 400-word synthesis of location, ownership, routing ideology, and network expression.</p>
+        </div>
+        <div class="ai-meta">
+          <span class="badge" id="wordCountBadge">0 / 400 words</span>
+          <button type="button" class="btn-mini" id="copyAiBtn">Copy Essay</button>
+        </div>
+      </div>
+
+      <div id="aiOutput" class="ai-output empty-state">
+        Enter an IP address and your Gemini API key, then click <strong>Generate 400w AI</strong> or <strong>Force Analyze</strong> to stream the analysis.
+      </div>
+    </section>
+
+    <!-- Discrepancy Banner -->
+    <div id="discrepancyBanner" class="banner hidden" role="status"></div>
+
+    <!-- IP Telemetry Cards -->
+    <section class="metrics-grid" id="telemetryGrid">
+      <article class="card glass span-2">
+        <div class="card-header">
+          <div>
+            <h2 id="heroIpTitle">No IP Queried Yet</h2>
+            <p class="card-hint" id="heroIpSubtitle">Search any IPv4, IPv6, or domain to pull geo, ASN, RDAP, and binary attributes.</p>
+          </div>
+          <div class="hero-actions">
+            <span class="badge" id="classificationBadge">Idle</span>
+            <button type="button" class="btn-mini" id="copyJsonBtn">Copy JSON</button>
+            <button type="button" class="btn-mini" id="downloadJsonBtn">Export JSON</button>
+          </div>
+        </div>
+        <div class="kv-grid" id="identityGrid"></div>
+      </article>
+
+      <article class="card glass">
+        <div class="card-header">
+          <h2>Geolocation &amp; Time</h2>
+          <a id="osmLink" class="link-pill hidden" target="_blank" rel="noopener noreferrer">Open Map ↗</a>
+        </div>
+        <div class="kv-list" id="locationList"></div>
+      </article>
+
+      <article class="card glass">
+        <div class="card-header">
+          <h2>Network &amp; Signals</h2>
+          <span class="badge" id="asnBadge">—</span>
+        </div>
+        <div class="signal-pills" id="signalPills"></div>
+        <div class="kv-list" id="networkList"></div>
+      </article>
+
+      <article class="card glass span-2">
+        <div class="card-header">
+          <h2>RDAP / RIR Registration Profile</h2>
+          <span class="badge" id="rdapHandleBadge">—</span>
+        </div>
+        <div class="kv-grid" id="rdapGrid"></div>
+        <div id="rdapEntities" class="entities-wrap"></div>
+      </article>
+
+      <article class="card glass">
+        <div class="card-header">
+          <h2>Binary &amp; CIDR Mathematics</h2>
+          <span class="badge" id="ipVersionBadge">IP</span>
+        </div>
+        <div class="kv-list" id="mathList"></div>
+        <div class="binary-box mono" id="binaryBox">—</div>
+      </article>
+
+      <article class="card glass">
+        <div class="card-header">
+          <h2>Provider Health &amp; Sources</h2>
+          <span class="badge" id="cacheBadge">—</span>
+        </div>
+        <div class="provider-list" id="providerList"></div>
+      </article>
+    </section>
+
+    <!-- Collapsible Raw JSON Inspector -->
+    <section class="card glass">
+      <details id="rawJsonDetails">
+        <summary class="raw-summary">Raw Unified IP Dossier JSON Inspector</summary>
+        <pre id="rawJsonPre" class="json-pre mono">{}</pre>
+      </details>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    window.__INITIAL_RESPONDER__ = {{ responder_status | tojson }};
+  </script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
+
